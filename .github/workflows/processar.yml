@@ -1,0 +1,63 @@
+name: Processar imóveis
+
+on:
+  workflow_dispatch:
+    inputs:
+      limite:
+        description: "Máximo de imóveis nesta execução (vazio = todos)"
+        required: false
+        default: "1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: processar-imoveis
+  cancel-in-progress: false
+
+jobs:
+  processar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Cache do modelo LaMa
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/torch
+          key: lama-modelo-v1
+
+      - name: Instalar dependências
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          pip install --no-deps simple-lama-inpainting
+
+      - name: Processar imóveis
+        env:
+          WP_USER: ${{ secrets.WP_USER }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          FB_TOKEN: ${{ secrets.FB_TOKEN }}
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+          LIMITE_IMOVEIS: ${{ github.event.inputs.limite }}
+        run: python processar_imoveis.py
+
+      - name: Salvar resultado no repositório
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add saida estado
+          if git diff --cached --quiet; then
+            echo "Nada novo para salvar."
+          else
+            git commit -m "Resultado do processamento"
+            git pull --rebase
+            git push
+          fi
