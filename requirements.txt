@@ -1,0 +1,10 @@
+numpy
+pillow
+requests
+pandas
+openpyxl
+opencv-python-headless
+fire
+easydict
+pyyaml
+gspread
